@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>GNN-Based Harassment Network Analysis</title>
+<link href="/static/style.css" rel="stylesheet"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" rel="stylesheet"/>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script><script src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+</head>
+<body>
+<div class="app-shell">
+<aside class="site-header sidebar" id="app-sidebar">
+<a class="brand" data-goto="overview" href="#"><span class="brand-mark"><i class="fa-solid fa-circle-nodes"></i></span><span><b>GNN-BASED</b><small>HARASSMENT NETWORK ANALYSIS</small></span></a>
+<nav aria-label="Main navigation" class="top-navigation">
+<div class="nav-label">PROJECT</div>
+<button class="nav-item active" data-page="overview"><i class="fa-solid fa-house"></i> Overview</button>
+<div class="nav-label nav-gap">DATA &amp; ANALYSIS</div>
+<button class="nav-item" data-page="dataset"><i class="fa-solid fa-database"></i> Dataset Lab</button>
+<button class="nav-item" data-page="graph"><i class="fa-solid fa-circle-nodes"></i> Network Explorer</button>
+<button class="nav-item" data-page="analysis"><i class="fa-solid fa-brain"></i> GNN Models</button>
+<button class="nav-item" data-page="communities"><i class="fa-solid fa-people-group"></i> Communities</button>
+<button class="nav-item" data-page="users"><i class="fa-solid fa-users"></i> Accounts</button>
+<div class="nav-label nav-gap">SAFETY &amp; RESPONSE</div>
+<button class="nav-item safety-nav" data-page="safety"><i class="fa-solid fa-shield-halved"></i> Safety &amp; Protection</button>
+<button class="nav-item" data-page="incidents"><i class="fa-solid fa-folder-open"></i> Incident Management</button>
+<button class="nav-item" data-page="moderation"><i class="fa-solid fa-scale-balanced"></i> Human Review</button>
+</nav>
+</aside>
+<main class="main">
+<div class="topbar"><button aria-label="Toggle navigation" class="sidebar-toggle" id="sidebar-toggle"><i class="fa-solid fa-bars"></i></button><div class="page-context" id="current-page-label">Overview</div></div>
+<div class="content">
+<section class="page active" id="page-overview">
+<div class="hero-row"><div><h1>GNN-based harassment<br/><span>network analysis</span></h1><p class="lead">This project studies online interactions as a graph to identify repeated targeting, connected accounts and possible coordinated behaviour. Results are intended to support investigation, not replace human judgement.</p><div class="hero-actions"><button class="btn primary" data-goto="dataset"><i class="fa-solid fa-database"></i> Open dataset</button></div></div></div>
+<div class="section-head"><div><h2>At a glance</h2></div></div>
+<div class="metric-grid"><div class="metric-card"><div class="metric-top"><span>Accounts analysed</span><i class="fa-solid fa-users"></i></div><strong id="m-users">—</strong><small>Unique source and target accounts</small></div><div class="metric-card"><div class="metric-top"><span>Interaction links</span><i class="fa-solid fa-share-nodes"></i></div><strong id="m-edges">—</strong><small>Distinct directed account pairs</small></div><div class="metric-card"><div class="metric-top"><span>Communities identified</span><i class="fa-solid fa-people-group"></i></div><strong id="m-communities">—</strong><small>Groups detected from network structure</small></div><div class="metric-card"><div class="metric-top"><span>Repeated targets</span><i class="fa-solid fa-bullseye"></i></div><strong id="m-targets">—</strong><small>Accounts meeting targeting indicators</small></div></div>
+<div class="overview-grid"><div class="panel network-panel"><div class="panel-head"><div><h3>User interaction network</h3></div><button class="text-btn" data-goto="graph">View network <i class="fa-solid fa-arrow-up-right-from-square"></i></button></div><div class="mini-graph" id="mini-graph"><div class="empty-state"><i class="fa-solid fa-circle-nodes"></i><b>No graph available yet</b><span>Load a dataset to construct an interaction or feature-similarity graph.</span></div></div><div class="legend"><span><i class="legend-dot blue"></i> Community member</span><span><i class="legend-dot red"></i> Elevated abuse indicator</span><span><i class="legend-dot grey"></i> Other account</span></div></div>
+</div>
+<div class="overview-chart-grid"><div class="panel chart-panel"><div class="panel-head"><div><h3>Interaction labels</h3><p>Breakdown of labelled interactions in the uploaded dataset.</p></div></div><div class="pie-wrap"><canvas id="interaction-pie"></canvas><div class="pie-summary" id="pie-summary">Upload a dataset with interaction labels to view this chart.</div></div></div><div class="panel overview-note"><h3>Why look at the network?</h3><p>Individual messages show content. Network analysis shows repeated interactions, shared targets and connected accounts.</p><p>Findings support review; they do not establish intent.</p></div></div>
+</section>
+<section class="page" id="page-dataset"><div class="page-heading"><h1>Dataset</h1><p>Import datasets from Kaggle or other public sources, inspect their schema, map columns, and decide which analyses are scientifically supported.</p></div>
+<div class="dataset-grid">
+<div class="panel upload-panel"><div class="panel-head"><div><h3>Upload a dataset file</h3><p class="muted">Choose a local dataset exported from Kaggle or another source.</p></div><i class="fa-solid fa-cloud-arrow-up panel-icon"></i></div>
+<div class="dropzone" id="dropzone"><input accept=".csv,.tsv,.txt,.json,.jsonl,.ndjson,.xlsx,.xls,.parquet,.pq" hidden="" id="csv-file" type="file"/><i class="fa-solid fa-file-arrow-up"></i><b>Drop any supported dataset here</b><span>CSV · TSV · JSON · JSONL · Excel · Parquet</span><button class="btn secondary small" id="browse-file">Select dataset</button><small id="file-name">Maximum upload size: 100 MB</small></div>
+<div class="or-divider">OR IMPORT FROM A PUBLIC URL</div>
+<label class="field-label" for="dataset-url">Dataset download URL / Kaggle dataset page</label><input class="text-input" id="dataset-url" placeholder="https://www.kaggle.com/datasets/owner/dataset or direct file URL" type="url"/><button class="btn primary small" id="import-url" style="margin-top:10px">Import from URL</button>
+</div>
+<div class="panel schema-panel"><h3>What can this system analyse?</h3>
+<div class="schema-row"><code>source_user</code><span>Account initiating an interaction</span></div>
+<div class="schema-row"><code>target_user</code><span>Account receiving an interaction</span></div>
+<div class="schema-row"><code>text</code><span>Post, comment or message content</span></div>
+<div class="schema-row"><code>is_abusive</code><span>Interaction abuse label</span></div>
+<div class="schema-row"><code>user_label</code><span>Account-level label</span></div>
+<div class="schema-row"><code>timestamp</code><span>When the interaction occurred</span></div>
+<div class="schema-row"><code>interaction_type</code><span>Reply, mention, retweet, comment, etc.</span></div>
+</div></div>
+<div class="panel table-panel" id="inspection-panel"><div class="panel-head"><div><h3>Dataset inspection &amp; column mapping</h3><p class="muted">Inspect columns and confirm how they should be interpreted before analysis.</p></div><span class="pill" id="rows-pill">No dataset</span></div>
+<div class="empty-inline" id="dataset-inspection">Select a dataset file or import a public URL to inspect its structure.</div>
+<div class="mapping-panel hidden" id="mapping-panel"><div class="mapping-heading"><h3>Map your dataset columns</h3><p class="muted">Map source and target only when the dataset contains real account interactions. If it does not, the system automatically builds a record-level similarity graph from the available fields.</p></div><div class="mapping-fields" id="mapping-fields"></div><div class="mapping-actions"><button class="btn primary" id="build-dataset">Confirm mapping &amp; analyse dataset</button><span class="muted" id="mapping-status"></span></div></div>
+<div class="table-wrap"><table id="preview-table"><thead></thead><tbody></tbody></table></div></div>
+</section>
+<section class="page" id="page-graph"><div class="page-heading"><h1>Interaction <span>Network.</span></h1><p>Directed graph representation of accounts and their observed interactions.</p></div><div class="toolbar panel"><div><b>Network graph</b><small>Drag, zoom and select nodes to inspect account-level network evidence.</small></div><div class="toolbar-controls"><label>Community <select id="community-filter"><option value="all">All communities</option></select></label><button class="btn secondary small" disabled="" id="fit-graph"><i class="fa-solid fa-expand"></i> Fit graph</button></div></div><div class="panel graph-panel"><div id="network-canvas"><div class="empty-state"><i class="fa-solid fa-diagram-project"></i><b>No network constructed</b><span>Upload a dataset to generate an interaction or feature-similarity graph.</span></div></div><div class="graph-legend"><span><i class="legend-dot blue"></i> Community</span><span><i class="legend-dot red"></i> Elevated incoming abuse indicator</span><span><i class="legend-dot grey"></i> Other</span><span><i class="fa-solid fa-arrow-right"></i> Interaction direction</span></div></div><div class="panel detail-panel" id="node-detail"><div class="empty-inline">Select an account node to view its network features and supporting evidence.</div></div></section>
+<section class="page" id="page-analysis"><div class="page-heading"><h1>GNN <span>Model Analysis.</span></h1><p>Training and comparative evaluation of graph neural network architectures against a conventional machine learning baseline.</p></div><div class="train-panel panel"><div><h3>Architecture comparison</h3><p>GCN, GAT, GraphSAGE and Random Forest are evaluated using the same graph-derived features and held-out test nodes.</p></div><div class="train-controls"><label>Epochs <select id="epochs"><option>30</option><option selected="">60</option><option>100</option><option>150</option></select></label><button class="btn primary" id="train-models"><i class="fa-solid fa-play"></i> Run model training</button></div><div class="training-status" id="training-status">No training results available.</div><p class="muted training-hint">The system selects the learning task from the dataset. Observed interaction graphs use real account links; datasets without endpoints use a feature-similarity graph. Similarity links are inferred and must not be interpreted as real contact or coordination.</p></div><div class="model-grid" id="model-grid"><div class="model-card"><h3>GCN</h3><p>Aggregates normalized information from neighbouring accounts.</p><span class="model-state">AWAITING TRAINING</span></div><div class="model-card"><h3>GAT</h3><p>Learns attention weights to represent neighbour importance.</p><span class="model-state">AWAITING TRAINING</span></div><div class="model-card"><h3>GraphSAGE</h3><p>Combines account features with neighbourhood aggregation.</p><span class="model-state">AWAITING TRAINING</span></div><div class="model-card"><h3>Random Forest</h3><p>Uses graph-derived features without GNN message passing.</p><span class="model-state">AWAITING TRAINING</span></div></div><div class="section-head model-evaluation-heading"><div><h2>Performance evaluation</h2><p>Compare all models on the held-out test set and inspect classification errors.</p></div></div><div class="results-grid"><div class="panel"><div class="panel-head"><div><h3 id="metrics-title">Performance comparison</h3></div></div><div class="metrics-chart-stage"><canvas height="220" id="metrics-chart"></canvas><div class="chart-empty" id="metrics-empty"><span class="chart-empty-mark"><i class="fa-solid fa-chart-column"></i></span><b>No evaluation results yet</b><span>Run model training to compare GCN, GAT, GraphSAGE and Random Forest.</span></div></div></div><div class="panel"><div class="panel-head"><div><h3>Training and test split</h3></div></div><div class="empty-inline" id="split-info">Evaluation details will appear after model training.</div><div class="metric-defs" id="metric-defs"><p><b>Precision</b> · Correct positive predictions among all positive predictions.</p><p><b>Recall</b> · Correctly identified positive accounts among all actual positives.</p><p><b>F1-score</b> · Harmonic mean of precision and recall.</p><p><b>PR-AUC</b> · Area under the precision-recall curve.</p></div></div></div><div class="panel"><div class="panel-head"><div><h3 id="confusion-title">Confusion matrices</h3></div></div><div class="confusion-grid" id="confusion-grid"><div class="confusion-empty"><i class="fa-solid fa-table-cells"></i><span>Evaluation matrices will appear after training.</span></div></div></div><div class="panel" id="structural-candidates" hidden></div></section>
+<section class="page" id="page-communities"><div class="page-heading"><h1>Communities <span>&amp; Targets.</span></h1><p>See which accounts form connected groups, which accounts receive repeated abusive interactions, and when those interactions occur.</p></div><div class="community-intro"><b>How to read this page</b></div><div class="two-panels"><div class="panel community-panel"><div class="panel-head"><div><h3>Connected account groups</h3><p>Accounts grouped by the structure of their interactions.</p></div><span class="pill" id="community-count">—</span></div><div class="empty-inline" id="community-list">Community results will appear after dataset processing.</div></div><div class="panel target-panel"><div class="panel-head"><div><h3>Accounts receiving abusive interactions</h3><p>Accounts with repeated abusive interactions from distinct sources.</p></div><span class="pill" id="target-count">—</span></div><div class="empty-inline" id="target-list">Target analysis requires labelled interactions.</div></div></div><div class="panel burst-panel"><div class="panel-head"><div><h3>Abusive interaction bursts</h3><p>Periods where abusive interactions were concentrated in a short time window.</p></div></div><div class="empty-inline" id="burst-list">Temporal results require interaction timestamps and abuse labels.</div></div></section>
+<section class="page" id="page-users"><div class="page-heading"><h1>Account <span>Investigation.</span></h1><p>Account activity, network position and evidence supporting further review.</p></div><div class="panel search-panel"><i class="fa-solid fa-magnifying-glass"></i><input id="user-search" placeholder="Search account identifier..."/><span>Ordered by interaction volume</span></div><div class="panel table-panel"><div class="table-wrap"><table id="users-table"><thead><tr><th>Account</th><th>Community</th><th>Incoming links</th><th>Outgoing links</th><th>Abuse received</th><th>Abuse sent</th><th>PageRank</th><th>Evidence</th></tr></thead><tbody><tr><td class="empty-inline" colspan="8">Account results will appear after dataset processing.</td></tr></tbody></table></div></div><div class="panel detail-panel" id="user-explanation"><div class="empty-inline">Select an account to inspect its supporting network evidence.</div></div></section>
+
+<section class="page" id="page-safety">
+<div class="page-heading"><h1>Safety &amp; Protection</h1><p>Review accounts receiving repeated abusive interactions and practical protection steps.</p></div>
+<div class="section-head"><h2>Accounts needing review</h2><span class="pill">Based on uploaded dataset</span></div>
+<div class="campaign-list" id="campaign-list"><div class="empty-inline">Upload and analyse an interaction dataset to see potential targets.</div></div>
+<div class="section-head"><h2>Protection recommendations</h2></div>
+<div class="panel" id="protection-panel"><div class="empty-inline">Select an account above to see its incoming interaction pattern and specific recommendations.</div></div>
+<div class="panel support-quick">
+<h3>Basic account safety</h3>
+<div class="basic-safety-grid">
+<div><b>Preserve evidence</b><p>Save relevant message links, timestamps and screenshots before deleting content.</p></div>
+<div><b>Review privacy settings</b><p>Limit comments, message requests and contact from unknown accounts where appropriate.</p></div>
+<div><b>Use platform controls</b><p>Consider blocking, muting or reporting accounts after reviewing the supporting evidence.</p></div>
+<div><b>Secure the account</b><p>Use a unique password, enable two-factor authentication and review active sessions.</p></div>
+</div>
+</div>
+</section>
+<section class="page" id="page-incidents">
+<div class="page-heading"><h1>Incident Management</h1><p>Record a detected case and keep its supporting evidence together.</p></div>
+<div class="section-head"><h2>Incident records</h2><button class="text-btn" id="refresh-incidents">Refresh</button></div>
+<div class="stack-list" id="incident-list"><div class="empty-inline">No incidents yet. Create one from a detected target in Safety &amp; Protection.</div></div>
+<div class="section-head"><h2>Supporting evidence</h2></div>
+<div class="panel form-panel">
+<form class="inline-form" id="evidence-form">
+<label>Incident<select id="evidence-incident-id" name="incident_id" required><option value="">Select an incident</option></select></label>
+<label>Description<input name="description" placeholder="Briefly describe this evidence"></label>
+<label>Choose file<input name="file" required type="file"></label>
+<button class="btn primary" type="submit">Upload evidence</button>
+</form>
+<p class="muted">Attach relevant screenshots, records or documents. Files up to 10 MB are stored locally with a SHA-256 integrity reference.</p>
+</div>
+<div class="section-head"><h2>Uploaded evidence</h2><button class="text-btn" id="refresh-evidence">Refresh</button></div>
+<div class="stack-list" id="evidence-list"><div class="empty-inline">No evidence uploaded yet.</div></div>
+</section>
+<section class="page" id="page-moderation">
+<div class="page-heading">
+  <h1>Human Review</h1>
+  <p>Review the analysis and available evidence. Record a recommendation for follow-up; this prototype does not contact or control external platforms.</p>
+</div>
+<div class="section-head">
+  <h2>Cases requiring review</h2>
+  <button class="text-btn" id="refresh-review">Refresh</button>
+</div>
+<div class="stack-list" id="moderation-list">
+  <div class="empty-inline">No cases require review yet. Create an incident from Safety &amp; Protection.</div>
+</div>
+</section>
+</div></main></div><div class="toast" id="toast"></div><script src="/static/app.js"></script>
+</body></html>
