@@ -72,7 +72,14 @@ $("#build-dataset").onclick=async()=>{
  const btn=$("#build-dataset");btn.disabled=true;$("#mapping-status").textContent="Validating columns and preparing analysis…";
  try{
   const d=await api("/api/upload",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({inspection_id:inspectedDataset.inspection_id,mapping})});
+  // A newly activated dataset starts with a clean evidence form. Do not carry
+  // descriptions, selected files or incident selections from the prior dataset.
+  const evidenceForm=$("#evidence-form");
+  if(evidenceForm)evidenceForm.reset();
   await refresh();renderPreview(d);
+  // Refresh dataset-scoped incident/evidence lists when those pages are open.
+  if(currentPage==="incidents"){await loadIncidents();await loadEvidence();}
+  if(currentPage==="moderation"){await loadIncidents();await loadReviewQueue();}
   if(d.dataset_mode==="interaction_graph"){
    toast("Dataset loaded. Observed interaction graph constructed.");
    $("#mapping-status").textContent="Observed network ready · "+d.users+" accounts · "+d.directed_edges+" directed links";
@@ -218,6 +225,32 @@ function renderModels(d){
 // Safety & response centre
 async function loadSafetyCentre(){
   try{
+    const active=await api("/api/summary");
+    const pageDescription=$("#page-safety .page-heading p");
+    const sectionHeads=$$("#page-safety .section-head");
+    const heading=sectionHeads[0]?.querySelector("h2");
+    const pill=sectionHeads[0]?.querySelector(".pill");
+    const protectionHeading=sectionHeads[1]?.querySelector("h2");
+    if(active.dataset_mode==="feature_similarity_graph"){
+      if(pageDescription)pageDescription.textContent="Review content records using the uploaded dataset labels. Account-level targeting requires real source and target account identifiers.";
+      const result=await api("/api/safety/content-review");
+      if(heading)heading.textContent="Content records flagged for review";
+      if(pill)pill.textContent="Text / feature classification";
+      if(protectionHeading)protectionHeading.textContent="Account protection availability";
+      if(result.available){
+        const cards=(result.flagged_records||[]).map(r=>`<article class="campaign-card"><div class="campaign-title"><div><span class="eyebrow">DATASET RECORD ${esc(r.record_id)}</span><h3>Positive abuse label</h3></div><span class="pill">Label: ${r.label}</span></div><p>${esc(r.text||"No text field is available for this row.")}</p></article>`).join("");
+        $("#campaign-list").innerHTML=`<div class="panel"><div class="detail-kpis"><span>${Number(result.total_rows).toLocaleString()} total records</span><span>${Number(result.labelled_rows).toLocaleString()} labelled records</span><span>${Number(result.flagged_count).toLocaleString()} positive / abusive labels</span><span>${Number(result.non_flagged_count).toLocaleString()} negative / non-abusive labels</span></div><p class="muted">Label column: <b>${esc(result.label_column)}</b>. Showing up to ${result.returned_records} positive examples from the uploaded dataset.</p></div>${cards||'<div class="empty-inline">No records have a positive abuse label in this dataset.</div>'}<p class="muted">${esc(result.note)}</p>`;
+      }else{
+        $("#campaign-list").innerHTML=`<div class="empty-inline">${esc(result.reason||"No usable content classification labels were detected.")}</div>`;
+      }
+      $("#protection-panel").innerHTML='<div class="empty-inline"><b>Account-level protection is not available for this dataset.</b><p>This file contains content and classification labels, but no source-user or target-user identifiers. The system can review labelled records, but it cannot identify affected accounts, repeated targeting, or recommend account-specific actions without genuine account interaction fields.</p></div>';
+      return;
+    }
+    if(pageDescription)pageDescription.textContent="Review accounts receiving repeated abusive interactions and practical protection steps.";
+    if(heading)heading.textContent="Accounts needing review";
+    if(pill)pill.textContent="Based on uploaded dataset";
+    if(protectionHeading)protectionHeading.textContent="Protection recommendations";
+    $("#protection-panel").innerHTML='<div class="empty-inline">Select an account above to see its incoming interaction pattern and specific recommendations.</div>';
     const campaigns=await api("/api/safety/campaigns");
     const list=$("#campaign-list");
     list.innerHTML=campaigns.length?campaigns.map(c=>`
@@ -286,7 +319,7 @@ async function loadIncidents(){
     });
     $("#incident-list").innerHTML=items.length?items.map(x=>`
       <article class="incident-card">
-        <div class="campaign-title"><div><span class="eyebrow">${esc(x.incident_id)}</span><h3>${esc(x.target_user)}</h3></div><span class="pill">${esc(x.status)}</span></div>
+        <div class="campaign-title"><div><span class="eyebrow">${esc(x.incident_id)} · ${esc(x.dataset_name||"Dataset not recorded")}</span><h3>${esc(x.target_user)}</h3></div><span class="pill">${esc(x.status)}</span></div>
         <p>${esc(x.summary)}</p>
         <div class="detail-kpis"><span>${(x.participating_users||[]).length} accounts involved</span><span>${(x.indicators||[]).length} analysis indicators</span></div>
         <details class="incident-details"><summary>View accounts and case details</summary>
@@ -397,9 +430,20 @@ $("#refresh-incidents").onclick=loadIncidents;
 $("#refresh-evidence").onclick=loadEvidence;
 $("#refresh-review").onclick=loadReviewQueue;
 $("#evidence-form").onsubmit=async e=>{
-  e.preventDefault();const fd=new FormData(e.currentTarget);
-  try{await api("/api/safety/evidence",{method:"POST",body:fd});e.currentTarget.reset();toast("Evidence uploaded.");loadEvidence();}
-  catch(err){toast(err.message)}
+  e.preventDefault();
+  // Keep a stable reference: currentTarget is cleared by the browser after
+  // the event handler yields at the first await.
+  const form=e.currentTarget;
+  const fd=new FormData(form);
+  const submitButton=form.querySelector('button[type="submit"]');
+  if(submitButton)submitButton.disabled=true;
+  try{
+    await api("/api/safety/evidence",{method:"POST",body:fd});
+    form.reset();
+    toast("Evidence uploaded successfully.");
+    await loadEvidence();
+  }catch(err){toast(err.message)}
+  finally{if(submitButton)submitButton.disabled=false;}
 };
 const oldGoto=goto;
 goto=function(page){

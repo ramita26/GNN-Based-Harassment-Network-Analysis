@@ -50,6 +50,9 @@ def create_incident(payload):
         item = {
             "incident_id": incident_id,
             "campaign_id": str(payload.get("campaign_id", ""))[:80],
+            "dataset_key": str(payload.get("dataset_key", ""))[:160],
+            "dataset_name": str(payload.get("dataset_name", ""))[:255],
+            "dataset_mode": str(payload.get("dataset_mode", ""))[:60],
             "target_user": str(payload.get("target_user", ""))[:191],
             "participating_users": list(dict.fromkeys(map(str, payload.get("participating_users", []))))[:500],
             "source_details": payload.get("source_details", [])[:500],

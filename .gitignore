@@ -6,4 +6,3 @@ __pycache__/
 .pytest_cache/
 data/
 *.log
-Gnn.zip 

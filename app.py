@@ -3,6 +3,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import hashlib
 import ipaddress
 import socket
 import tempfile 
@@ -20,7 +21,7 @@ from werkzeug.utils import secure_filename
 from analysis import (
     infer_columns, validate_interactions, build_graph, node_features, build_feature_similarity_graph,
     community_analysis, repeated_targeting, temporal_bursts, train_models,
-    explain_user
+    explain_user, _binary_target
 )
 from database import (
     init_database, save_dataset, load_latest_dataset, save_model_run,
@@ -44,7 +45,7 @@ app.config["JSON_SORT_KEYS"] = False
 STATE = {
     "df": None, "interactions": None, "G": None, "table": None, "X": None, "dataset_mode": None, "dataset_profile": None,
     "features": None, "communities": None, "repeated": None, "bursts": None,
-    "models": None, "dataset_name": None, "is_demo": False, "dataset_id": None,
+    "models": None, "dataset_name": None, "is_demo": False, "dataset_id": None, "dataset_key": None,
 }
 
 def json_safe(value):
@@ -192,6 +193,68 @@ def _read_remote_dataset(url: str):
             name += ext
         return name or "remote_dataset.csv", raw
 
+def _make_dataset_key(df: pd.DataFrame, name: str, dataset_id=None) -> str:
+    """Stable key that keeps local safety cases attached to their source dataset."""
+    if dataset_id is not None:
+        return f"db:{dataset_id}"
+    digest = hashlib.sha256()
+    digest.update(str(name).encode("utf-8", errors="replace"))
+    try:
+        hashed = pd.util.hash_pandas_object(df.astype("string").fillna("<NA>"), index=True)
+        digest.update(hashed.values.tobytes())
+    except Exception:
+        digest.update(df.to_csv(index=True).encode("utf-8", errors="replace"))
+    return "file:" + digest.hexdigest()
+
+
+def _active_safety_records(records, key=None):
+    """Return only safety records linked to the currently active dataset."""
+    key = key if key is not None else STATE.get("dataset_key")
+    if not key:
+        return records
+    incidents = [x for x in records.get("incidents", []) if x.get("dataset_key") == key]
+    ids = {x.get("incident_id") for x in incidents}
+    return {
+        **records,
+        "incidents": incidents,
+        "evidence": [x for x in records.get("evidence", []) if x.get("incident_id") in ids],
+        "appeals": [x for x in records.get("appeals", []) if x.get("incident_id") in ids],
+    }
+
+
+def _content_review_summary(limit=25):
+    """Content-level labelled records for datasets without observed account endpoints."""
+    df = STATE.get("df")
+    if df is None or STATE.get("dataset_mode") != "feature_similarity_graph":
+        return None
+    mapping = (STATE.get("dataset_profile") or {}).get("suggested_mapping") or infer_columns(df)
+    label_col = mapping.get("is_abusive") or mapping.get("user_label")
+    text_col = mapping.get("text")
+    if not label_col or label_col not in df.columns:
+        return {"available": False, "reason": "No usable classification label column was detected. Content-level safety review is unavailable for this dataset."}
+    labels = _binary_target(df[label_col])
+    if labels is None:
+        return {"available": False, "reason": "The detected label column is not a supported binary classification label."}
+    labels = pd.to_numeric(labels, errors="coerce")
+    valid = labels.isin([0, 1])
+    positive = valid & (labels == 1)
+    negative = valid & (labels == 0)
+    flagged = []
+    for idx in df.index[positive][:limit]:
+        row = df.loc[idx]
+        record_id = row.get("index", idx + 1)
+        body = str(row.get(text_col, "")) if text_col and text_col in df.columns else ""
+        flagged.append({"record_id": str(record_id), "label": 1, "text": body[:500]})
+    return {
+        "available": True, "mode": "content_classification",
+        "label_column": str(label_col), "text_column": str(text_col) if text_col else None,
+        "total_rows": int(len(df)), "labelled_rows": int(valid.sum()),
+        "flagged_count": int(positive.sum()), "non_flagged_count": int(negative.sum()),
+        "flagged_records": flagged, "returned_records": len(flagged),
+        "note": "These are dataset-labelled content records, not identified user accounts or verified incidents. Similarity-graph links are inferred and do not represent real communication."
+    }
+
+
 def _load_dataframe(df: pd.DataFrame, name: str, is_demo: bool = False, persist: bool = True, mapping=None):
     interactions = validate_interactions(df, mapping=mapping)
     G, nodes = build_graph(interactions)
@@ -206,11 +269,12 @@ def _load_dataframe(df: pd.DataFrame, name: str, is_demo: bool = False, persist:
         except Exception as exc:
             # Database history is optional for an in-session research prototype.
             app.logger.warning("Dataset loaded in memory; MySQL persistence unavailable: %s", exc)
+    dataset_key = _make_dataset_key(df, name, dataset_id)
     STATE.update({
         "df": df, "interactions": interactions, "G": G, "table": table, "X": X,
         "features": features, "communities": communities, "repeated": repeated,
         "bursts": bursts, "models": None, "dataset_name": name,
-        "is_demo": is_demo, "dataset_id": dataset_id, "dataset_mode": "interaction_graph", "graph_metadata": {
+        "is_demo": is_demo, "dataset_id": dataset_id, "dataset_key": dataset_key, "dataset_mode": "interaction_graph", "graph_metadata": {
             "graph_type": "observed_interaction_graph",
             "graph_description": "Edges represent source-to-target interactions recorded in the uploaded dataset.",
             "note": "Observed account interactions. Interpret labels and graph patterns in the context of the dataset documentation."
@@ -223,7 +287,7 @@ def _summary():
         if STATE.get("df") is not None:
             profile = STATE.get("dataset_profile") or {}
             return {"loaded": True, "dataset_mode": STATE.get("dataset_mode", "profile_only"),
-                    "dataset_name": STATE.get("dataset_name"), "is_demo": bool(STATE.get("is_demo")),
+                    "dataset_name": STATE.get("dataset_name"), "dataset_key": STATE.get("dataset_key"), "is_demo": bool(STATE.get("is_demo")),
                     "rows": int(len(STATE["df"])), "users": 0, "directed_edges": 0,
                     "communities": 0, "labelled_interactions": 0, "abusive_interactions": 0,
                     "labelled_users": 0, "repeated_targets": 0, "temporal_bursts": 0,
@@ -239,6 +303,7 @@ def _summary():
         "graph_metadata": (STATE.get("graph_metadata") or {}),
         "graph_sampled": bool((STATE.get("graph_metadata") or {}).get("sampled", False)),
         "dataset_id": STATE["dataset_id"],
+        "dataset_key": STATE.get("dataset_key"),
         "dataset_name": STATE["dataset_name"],
         "is_demo": STATE["is_demo"],
         "rows": int(len(STATE.get("df") if STATE.get("df") is not None else I)),
@@ -395,7 +460,7 @@ def upload_dataset():
             "df": df, "interactions": interactions, "G": G, "table": table, "X": X,
             "features": features, "communities": communities, "repeated": [], "bursts": [],
             "models": None, "dataset_name": filename, "is_demo": False,
-            "dataset_id": None, "dataset_mode": "feature_similarity_graph",
+            "dataset_id": None, "dataset_key": _make_dataset_key(df, filename), "dataset_mode": "feature_similarity_graph",
             "graph_metadata": graph_metadata, "dataset_profile": profile
         })
         PENDING_DATASETS.pop(inspection_id, None)
@@ -682,7 +747,7 @@ def _protection_plan(target):
 
 @app.get("/api/safety/overview")
 def safety_overview():
-    records = safety_store.snapshot()
+    records = _active_safety_records(safety_store.snapshot())
     campaigns = _campaign_candidates()
     return jsonify({
         "campaign_candidates": len(campaigns),
@@ -695,6 +760,14 @@ def safety_overview():
         "dataset_is_synthetic": bool(STATE.get("is_demo")),
         "notice": "Counts describe this local prototype's loaded dataset and workflow records. They are not live social-platform enforcement statistics."
     })
+
+@app.get("/api/safety/content-review")
+def safety_content_review():
+    result = _content_review_summary()
+    if result is None:
+        return jsonify({"available": False, "reason": "The active dataset is an observed interaction dataset. Use account-level Safety & Protection analysis."})
+    return jsonify(json_safe(result))
+
 
 @app.get("/api/safety/campaigns")
 def safety_campaigns():
@@ -762,7 +835,7 @@ def safety_download_evidence(stored_name):
 
 @app.get("/api/safety/incidents")
 def safety_incidents():
-    return jsonify(safety_store.snapshot()["incidents"])
+    return jsonify(_active_safety_records(safety_store.snapshot())["incidents"])
 
 @app.post("/api/safety/incidents")
 def safety_create_incident():
@@ -770,6 +843,10 @@ def safety_create_incident():
     target = str(payload.get("target_user", "")).strip()
     if not target:
         return jsonify({"error": "target_user is required."}), 400
+    payload = dict(payload)
+    payload["dataset_key"] = STATE.get("dataset_key")
+    payload["dataset_name"] = STATE.get("dataset_name")
+    payload["dataset_mode"] = STATE.get("dataset_mode")
     incident = safety_store.create_incident(payload)
     return jsonify(incident), 201
 
@@ -786,7 +863,7 @@ def safety_update_incident(incident_id):
 
 @app.get("/api/safety/evidence")
 def safety_evidence():
-    return jsonify(safety_store.snapshot()["evidence"])
+    return jsonify(_active_safety_records(safety_store.snapshot())["evidence"])
 
 @app.post("/api/safety/evidence")
 def safety_add_evidence():
@@ -806,7 +883,7 @@ def safety_add_evidence():
 
 @app.get("/api/safety/appeals")
 def safety_appeals():
-    return jsonify(safety_store.snapshot()["appeals"])
+    return jsonify(_active_safety_records(safety_store.snapshot())["appeals"])
 
 @app.post("/api/safety/appeals")
 def safety_submit_appeal():
@@ -860,6 +937,7 @@ def restore_latest_dataset():
             df = pd.DataFrame(rows)
             _load_dataframe(df, name, is_demo, persist=False)
             STATE["dataset_id"] = dataset_id
+            STATE["dataset_key"] = _make_dataset_key(df, name, dataset_id)
     except Exception as exc:
         app.logger.warning("Could not restore previous dataset: %s", exc)
 

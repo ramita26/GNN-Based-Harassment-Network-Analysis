@@ -14,6 +14,8 @@ A Flask-based research prototype for analysing directed user interactions with g
 - Interactive graph visualisation and model metric charts.
 
 ### Safety & response workflow
+- Dataset-aware safety records: incidents and their evidence are displayed only for the currently active dataset.
+- Content-level review summaries for labelled text datasets without real account endpoints.
 - Campaign candidate fingerprints derived from labelled repeated-targeting patterns.
 - Data-informed account protection recommendations.
 - UTC-date campaign timeline when usable timestamps exist.
@@ -107,7 +109,7 @@ For large datasets, the full table is inspected, while graph construction uses a
 - If no reliable binary label is available, the GNN uses self-supervised link prediction. Its scores describe link reconstruction, not abuse probability.
 - Unknown multiclass labels are not silently converted into an abuse label.
 
-**Research limitation:** feature-similarity edges are inferred from data attributes. They do not prove that two accounts contacted each other, targeted the same person, or coordinated harassment. Only observed interaction data can support those claims and the related safety/incident workflows. The app disables account-targeting recommendations for similarity graphs.
+**Research limitation:** feature-similarity edges are inferred from data attributes. They do not prove that two accounts contacted each other, targeted the same person, or coordinated harassment. Only observed interaction data can support those claims and the related safety/incident workflows. For feature-similarity datasets with binary labels, Safety & Protection displays labelled content records and class counts. It does not fabricate account identities or repeated-targeting cases. Account-specific protection and campaign creation remain available only for observed interaction datasets with genuine source and target fields.
 
 ## Run on Windows (PowerShell)
 
@@ -135,12 +137,13 @@ Open http://127.0.0.1:5000. MySQL is optional for in-session analysis; dataset h
 9. Submit and review appeals in **Appeals**.
 10. Track incident status and audit events through the APIs.
 
-The evidence locker stores files locally under `data/evidence`. The associated JSON record stores a SHA-256 digest, upload time, filename and incident link.
+The evidence locker stores files locally under `data/evidence`. The associated JSON record stores a SHA-256 digest, upload time, filename and incident link. Each incident is tagged with the active dataset key, name and analysis mode; incident, evidence and appeal lists are filtered to the currently loaded dataset so records from an earlier upload are not shown as if they belong to the new one.
 
 ## API endpoints added
 
 - `GET /api/safety/overview`
 - `GET /api/safety/campaigns`
+- `GET /api/safety/content-review`
 - `GET /api/safety/protection/<target_user>`
 - `GET /api/safety/timeline/<target_user>`
 - `POST /api/safety/simulate`
