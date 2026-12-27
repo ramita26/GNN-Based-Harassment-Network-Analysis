@@ -1,0 +1,33 @@
+{
+  "nodes": 100386,
+  "input_edges": 2286592,
+  "self_loops_removed": 100386,
+  "nonself_unique_edges": 2186206,
+  "labelled_users": 4971,
+  "class_counts": {
+    "normal": 4427,
+    "hateful": 544
+  },
+  "task": "hateful-account classification, not harassment detection",
+  "protocol": "transductive static graph; no test or validation labels used for features or training",
+  "feature_names": [
+    "log_in_degree",
+    "log_out_degree",
+    "log_reciprocal_degree",
+    "log_scaled_pagerank",
+    "log_mean_in_neighbor_indegree",
+    "log_mean_out_neighbor_outdegree"
+  ],
+  "neighbor_cap": 12,
+  "epochs": 12,
+  "torch": "2.5.1+cpu",
+  "edge_sha256": "518b4975ab66376ea9200b50d0e511ca146902d7a8ecf7799619bb36ff6d9509",
+  "label_sha256": "ad80544a1a899454497013e3620b49ce879b79b68c92ac17c9d97da5c20aa458",
+  "seeds": [
+    17,
+    42,
+    123,
+    256,
+    512
+  ]
+}
