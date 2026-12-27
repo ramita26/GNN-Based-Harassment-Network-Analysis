@@ -4,6 +4,7 @@ import io
 import json
 import os
 import hashlib
+import re
 import ipaddress
 import socket
 import tempfile 

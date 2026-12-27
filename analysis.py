@@ -254,7 +254,9 @@ def build_graph(interactions: pd.DataFrame):
         edge_weight = float(getattr(row, "edge_weight", 1.0) or 1.0)
         if G.has_edge(u,v):
             G[u][v]["weight"] += edge_weight
-            if pd.notna(row.is_abusive): G[u][v]["abusive_count"] += int(row.is_abusive)
+            if pd.notna(row.is_abusive):
+                  G[u][v]["abusive_count"] += int(row.is_abusive)
+                  G[u][v]["labelled_count"] += 1
             G[u][v]["texts"].append(row.text[:180] if row.text else "")
             if pd.notna(row.timestamp):
                 old = G[u][v].get("timestamps", [])
@@ -631,7 +633,9 @@ def train_unlabelled_models(G, table, X, epochs=60):
     adj, edge_index, _ = _adjacency(nodes, train_graph)
 
     negative_train = _sample_non_edges(nodes, all_edge_set, len(train_edges), rng)
-    negative_test = _sample_non_edges(nodes, all_edge_set, len(test_edges), rng)
+    negative_test = _sample_non_edges(
+    nodes, all_edge_set | set(negative_train), len(test_edges), rng
+)
     index = {node: i for i, node in enumerate(nodes)}
     pos_train = torch.tensor([[index[u], index[v]] for u, v in train_edges], dtype=torch.long)
     neg_train = torch.tensor([[index[u], index[v]] for u, v in negative_train], dtype=torch.long)
