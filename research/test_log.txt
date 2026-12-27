@@ -1,0 +1,15 @@
+test_content_only_data_builds_an_explicit_similarity_graph (test_dataset_mapping.DatasetMappingTests.test_content_only_data_builds_an_explicit_similarity_graph) ... ok
+test_general_mixed_tabular_dataset_builds_graph_without_text_or_labels (test_dataset_mapping.DatasetMappingTests.test_general_mixed_tabular_dataset_builds_graph_without_text_or_labels) ... ok
+test_infers_common_alternative_column_names (test_dataset_mapping.DatasetMappingTests.test_infers_common_alternative_column_names) ... ok
+test_maps_common_account_label_values (test_dataset_mapping.DatasetMappingTests.test_maps_common_account_label_values) ... ok
+test_source_target_only_mapping_keeps_other_detected_columns_available (test_dataset_mapping.DatasetMappingTests.test_source_target_only_mapping_keeps_other_detected_columns_available) ... ok
+test_sample_interaction_data_trains_all_four_models (test_model_training.InteractionTrainingTests.test_sample_interaction_data_trains_all_four_models) ... ok
+test_source_target_only_dataset_uses_self_supervised_gnn_mode (test_model_training.UnlabelledGraphTrainingTests.test_source_target_only_dataset_uses_self_supervised_gnn_mode) ... ok
+test_repeated_labelled_edges_count_all_labels (test_research_fixes.ResearchFixes.test_repeated_labelled_edges_count_all_labels) ... ok
+test_incident_evidence_and_appeal_lifecycle (test_safety_store.SafetyStoreTests.test_incident_evidence_and_appeal_lifecycle) ... ok
+test_invalid_appeal_status_is_rejected (test_safety_store.SafetyStoreTests.test_invalid_appeal_status_is_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 8.184s
+
+OK

@@ -35,8 +35,10 @@ def _config(include_database=True):
     return cfg
 
 def get_connection(include_database=True):
-    return mysql.connector.connect(**_config(include_database))
-
+    return mysql.connector.connect(
+        use_pure=True,
+        **_config(include_database)
+    )
 def init_database():
     """Create the configured database/tables, or use a pre-created database."""
     db_name = os.getenv("DB_NAME", "gnn_harassment")

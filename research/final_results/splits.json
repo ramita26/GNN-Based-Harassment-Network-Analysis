@@ -1,0 +1,47 @@
+[
+  {
+    "seed": 17,
+    "train": 3479,
+    "validation": 746,
+    "test": 746,
+    "positive_train": 381,
+    "positive_validation": 81,
+    "positive_test": 82
+  },
+  {
+    "seed": 42,
+    "train": 3479,
+    "validation": 746,
+    "test": 746,
+    "positive_train": 381,
+    "positive_validation": 82,
+    "positive_test": 81
+  },
+  {
+    "seed": 123,
+    "train": 3479,
+    "validation": 746,
+    "test": 746,
+    "positive_train": 381,
+    "positive_validation": 82,
+    "positive_test": 81
+  },
+  {
+    "seed": 256,
+    "train": 3479,
+    "validation": 746,
+    "test": 746,
+    "positive_train": 381,
+    "positive_validation": 82,
+    "positive_test": 81
+  },
+  {
+    "seed": 512,
+    "train": 3479,
+    "validation": 746,
+    "test": 746,
+    "positive_train": 381,
+    "positive_validation": 81,
+    "positive_test": 82
+  }
+]

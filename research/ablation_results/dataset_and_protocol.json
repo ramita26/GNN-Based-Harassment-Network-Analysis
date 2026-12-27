@@ -1,0 +1,34 @@
+{
+  "nodes": 100386,
+  "input_edges": 2286592,
+  "self_loops_removed": 100386,
+  "nonself_unique_edges": 2186206,
+  "labelled_users": 4971,
+  "class_counts": {
+    "normal": 4427,
+    "hateful": 544
+  },
+  "task": "hateful-account classification (not harassment incidents)",
+  "setting": "static transductive; all variants use same directional topology features",
+  "neighbor_cap_total_unique": 12,
+  "epochs": 40,
+  "seeds": [
+    17,
+    42,
+    123,
+    256,
+    512
+  ],
+  "models": [
+    "True direction",
+    "Shuffled direction",
+    "Pooled undirected",
+    "Incoming only",
+    "Outgoing only"
+  ],
+  "torch": "2.5.1+cpu",
+  "edge_sha256": "518b4975ab66376ea9200b50d0e511ca146902d7a8ecf7799619bb36ff6d9509",
+  "label_sha256": "ad80544a1a899454497013e3620b49ce879b79b68c92ac17c9d97da5c20aa458",
+  "primary_comparison": "true vs shuffled direction; equal architecture, initial weights, sampled union, per-row channel sizes and overlap",
+  "note": "Pooled duplicates the normalized union in both channels. Single-channel variants zero one branch. Equal nominal parameter counts, not equal effective capacity for these auxiliary controls."
+}
